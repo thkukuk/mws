@@ -25,6 +25,8 @@ import (
 	"github.com/thkukuk/mws/pkg/mws"
 )
 
+const defaultConfigFile = "/etc/mws/mws.yaml"
+
 var (
 	configFile string
 )
@@ -94,7 +96,7 @@ this can be disabled with the '--http=""' option.
 
 	mwsCmd.Version = mws.Version
 
-	mwsCmd.Flags().StringVarP(&configFile, "config", "c", configFile, "configuration file")
+	mwsCmd.Flags().StringVarP(&configFile, "config", "c", defaultConfigFile, "configuration file")
 	mwsCmd.Flags().StringVarP(&mws.HttpDir, "dir", "d", mws.HttpDir, "directory to read files from")
 	mwsCmd.Flags().StringVarP(&mws.ListenAddr, "http", "", mws.ListenAddr, "address to listen on for http")
 	mwsCmd.Flags().StringVarP(&mws.ListenAddrSSL, "https", "", mws.ListenAddrSSL, "address to listen on for https")
@@ -116,8 +118,19 @@ func runMwsCmd(cmd *cobra.Command, args []string) {
 	logger := log.New(os.Stdout, "", log.LstdFlags)
 	logerr := log.New(os.Stderr, "", log.LstdFlags)
 
-	logger.Printf("Read yaml config %q\n", configFile)
 	if len(configFile) > 0 {
+		if _, err := os.Stat(configFile); err != nil && os.IsNotExist(err) {
+			if !cmd.Flags().Changed("config") {
+				logerr.Printf("Warning: default config file %q does not exist, ignoring\n", configFile)
+				configFile = ""
+			} else {
+				logerr.Fatalf("Config file %q does not exist", configFile)
+			}
+		}
+	}
+
+	if len(configFile) > 0 {
+		logger.Printf("Read yaml config %q\n", configFile)
 		config, err := read_yaml_config(configFile)
 		if err != nil {
 			logerr.Fatal(err)

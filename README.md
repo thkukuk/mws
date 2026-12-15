@@ -20,7 +20,7 @@ this can be disabled with an empty `--http=""` option.
 ```
 
 ### Flags
-  * `-c`, `--config string` configuration file in yaml format
+  * `-c`, `--config string` configuration file in yaml format (default "/etc/mws/mws.yaml")
   * `-d`, `--dir string`    directory to read files from (default ".")
   * `-h`, `--help`          help for mws
   * `--http string`         address to listen on for http (default ":80")
