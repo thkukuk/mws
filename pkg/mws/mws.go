@@ -39,8 +39,9 @@ const (
 )
 
 type Redirects struct {
-	UrlPath string
-	Target  string
+	UrlPath     string
+	Target      string
+	StripPrefix bool
 }
 
 var (
@@ -81,7 +82,8 @@ func RunServer() {
 			RevProxy[i].UrlPath, RevProxy[i].Target)
 
 		// initialize a reverse proxy and pass the actual backend server url here
-		proxy, err := NewProxy(RevProxy[i].Target)
+		proxy, err := NewProxy(RevProxy[i].Target, RevProxy[i].UrlPath,
+			RevProxy[i].StripPrefix)
 		if err != nil {
 			panic(err)
 		}
@@ -328,8 +330,11 @@ func tracing(nextRequestID func() string) func(http.Handler) http.Handler {
 // Reverse Proxy functions
 //
 
-// NewProxy takes target host and creates a reverse proxy
-func NewProxy(targetHost string) (*httputil.ReverseProxy, error) {
+// NewProxy takes target host and creates a reverse proxy.
+// If stripPrefix is set, urlPath is removed from the request path before
+// forwarding it to the target, and the original prefix is passed to the
+// backend in the X-Forwarded-Path header.
+func NewProxy(targetHost string, urlPath string, stripPrefix bool) (*httputil.ReverseProxy, error) {
 	target, err := url.Parse(targetHost)
 	if err != nil {
 		return nil, err
@@ -338,9 +343,22 @@ func NewProxy(targetHost string) (*httputil.ReverseProxy, error) {
 	proxy := httputil.NewSingleHostReverseProxy(target)
 
 	targetQuery := target.RawQuery
+	prefix := strings.TrimSuffix(urlPath, "/")
 	proxy.Director = func(req *http.Request) {
+		proto := "http"
+		if req.TLS != nil {
+			proto = "https"
+		}
+		req.Header.Set("X-Forwarded-Proto", proto)
 		req.Header.Add("X-Forwarded-Host", req.Host)
 		req.Header.Add("X-Origin-Host", target.Host)
+		if stripPrefix {
+			req.Header.Set("X-Forwarded-Path", prefix+"/")
+			req.URL.Path = stripURLPrefix(req.URL.Path, prefix)
+			if req.URL.RawPath != "" {
+				req.URL.RawPath = stripURLPrefix(req.URL.RawPath, prefix)
+			}
+		}
 		req.URL.Scheme = target.Scheme
 		req.URL.Host = target.Host
 		req.URL.Path, req.URL.RawPath = joinURLPath(target, req.URL)
@@ -369,6 +387,16 @@ func ProxyRequestHandler(proxy *httputil.ReverseProxy) func(http.ResponseWriter,
 	return func(w http.ResponseWriter, r *http.Request) {
 		proxy.ServeHTTP(w, r)
 	}
+}
+
+// stripURLPrefix removes prefix from path, always returning a path
+// starting with "/".
+func stripURLPrefix(path, prefix string) string {
+	p := strings.TrimPrefix(path, prefix)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return p
 }
 
 func singleJoiningSlash(a, b string) string {

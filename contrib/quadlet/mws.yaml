@@ -20,3 +20,9 @@ tlscert: /etc/mws/certs/fullchain.pem
 revproxy:
   - urlpath: /admin/
     target: http://internal.example.com:8080
+  # Strip the urlpath before forwarding and pass it to the backend
+  # in the X-Forwarded-Path header (e.g. for Roundcube >= 1.6.1 with
+  # $config['request_uri_field'] = 'HTTP_X_FORWARDED_PATH';)
+  - urlpath: /roundcube/
+    target: http://localhost:8000
+    stripprefix: true

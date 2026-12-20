@@ -32,8 +32,9 @@ var (
 )
 
 type Redirects struct {
-	UrlPath string `yaml:"urlpath"`
-	Target  string `yaml:"target"`
+	UrlPath     string `yaml:"urlpath"`
+	Target      string `yaml:"target"`
+	StripPrefix bool   `yaml:"stripprefix,omitempty"`
 }
 
 type Config struct {
@@ -161,8 +162,9 @@ func runMwsCmd(cmd *cobra.Command, args []string) {
 			mws.RevProxy = make([]mws.Redirects, 0, len(config.RevProxy))
 			for i := range config.RevProxy {
 				mws.RevProxy = append(mws.RevProxy, mws.Redirects{
-					UrlPath: config.RevProxy[i].UrlPath,
-					Target:  config.RevProxy[i].Target})
+					UrlPath:     config.RevProxy[i].UrlPath,
+					Target:      config.RevProxy[i].Target,
+					StripPrefix: config.RevProxy[i].StripPrefix})
 			}
 		}
 		if config.Quiet != false {
