@@ -9,6 +9,7 @@ project(
   version : '2.2.0',
 )
 
+version_ldflags = '-X github.com/thkukuk/mws/pkg/mws.Version=' + meson.project_version()
 
 go = find_program('go')
 
@@ -20,6 +21,7 @@ go_env.set('GOFLAGS', '')
 custom_target('mws',
     output: 'mws',
     command: [go, '-C', source_root, 'build', '-buildmode=pie',
+              '-ldflags', version_ldflags,
               '-o', meson.current_build_dir() / 'mws', './cmd/mws'],
     env: go_env,
     build_always_stale: true,
