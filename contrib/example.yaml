@@ -14,3 +14,8 @@ revproxy:
   - urlpath: /roundcube/
     target: http://localhost:8000
     stripprefix: true
+  # Connect to a backend via its container name, but verify the TLS
+  # certificate (and send SNI) for the official hostname
+  - urlpath: /app/
+    target: https://example-pod:8443
+    servername: server.example.org

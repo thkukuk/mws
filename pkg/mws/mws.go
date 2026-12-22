@@ -42,6 +42,7 @@ type Redirects struct {
 	UrlPath     string
 	Target      string
 	StripPrefix bool
+	ServerName  string
 }
 
 var (
@@ -83,7 +84,7 @@ func RunServer() {
 
 		// initialize a reverse proxy and pass the actual backend server url here
 		proxy, err := NewProxy(RevProxy[i].Target, RevProxy[i].UrlPath,
-			RevProxy[i].StripPrefix)
+			RevProxy[i].StripPrefix, RevProxy[i].ServerName)
 		if err != nil {
 			panic(err)
 		}
@@ -334,13 +335,30 @@ func tracing(nextRequestID func() string) func(http.Handler) http.Handler {
 // If stripPrefix is set, urlPath is removed from the request path before
 // forwarding it to the target, and the original prefix is passed to the
 // backend in the X-Forwarded-Path header.
-func NewProxy(targetHost string, urlPath string, stripPrefix bool) (*httputil.ReverseProxy, error) {
+// If serverName is set and the target uses https, it is used for SNI and
+// as the hostname the backend certificate is verified against, instead of
+// the hostname of the target URL (e.g. if the target is a container name
+// but the certificate is issued for the official hostname).
+func NewProxy(targetHost string, urlPath string, stripPrefix bool, serverName string) (*httputil.ReverseProxy, error) {
 	target, err := url.Parse(targetHost)
 	if err != nil {
 		return nil, err
 	}
 
 	proxy := httputil.NewSingleHostReverseProxy(target)
+
+	if serverName != "" {
+		if target.Scheme != "https" {
+			return nil, fmt.Errorf("servername %q requires a https target, got %q",
+				serverName, targetHost)
+		}
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.TLSClientConfig = &tls.Config{
+			ServerName: serverName,
+			MinVersion: tls.VersionTLS12,
+		}
+		proxy.Transport = transport
+	}
 
 	targetQuery := target.RawQuery
 	prefix := strings.TrimSuffix(urlPath, "/")
