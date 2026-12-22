@@ -96,7 +96,7 @@ To build your own container image:
 run0 podman build --build-arg VERSION="$(cat VERSION)" --build-arg BUILDTIME=$(date +%Y-%m-%dT%TZ) -t mws .
 ```
 
-###
+### Run the container
 
 Run the container image with http and https ports open, certificate is generated on the fly in memory on start:
 ```
